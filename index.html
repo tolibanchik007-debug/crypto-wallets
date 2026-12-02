@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Crypto Wallets — Support &amp; Transfers</title>
+
+  <!-- Load Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- QR code generation library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    // Configure Tailwind CSS for class-based dark mode and Inter font family
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#f8fafc',
+              cardLight: '#ffffff',
+              dark: '#090d16',
+              cardDark: '#111827',
+              elevatedDark: '#192234',
+            },
+          },
+          boxShadow: {
+            'glow': '0 0 25px -5px rgba(59, 130, 246, 0.25)',
+            'card-dark': '0 10px 30px -10px rgba(0, 0, 0, 0.5)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Smooth transitions between dark and light themes */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Subtle scrollbar for monospace wallet addresses */
+    .address-scroll::-webkit-scrollbar {
+      height: 4px;
+    }
+    .address-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .address-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Keep generated QR canvas/image centered cleanly */
+    .qr-wrapper canvas,
+    .qr-wrapper img {
+      display: block;
+      margin: 0 auto;
+      border-radius: 0.5rem;
+    }
+
+    /* Subtle modal entrance animation */
+    @keyframes modalFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .modal-animate {
+      animation: modalFadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Ambient background glow -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
+    <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[90vw] max-w-4xl h-72 rounded-full bg-blue-600/10 dark:bg-blue-500/10 blur-3xl"></div>
+    <div class="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-emerald-500/5 blur-3xl"></div>
+  </div>
+
+  <!-- Top navigation bar -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-surface-dark/80 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+          </svg>
+        </div>
+        <span class="font-bold text-base sm:text-lg tracking-tight truncate">
+          Crypto<span class="text-blue-600 dark:text-blue-400">Wallets</span>
+        </span>
+      </div>
+
+      <!-- Right action buttons -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Edit wallets button -->
+        <button
+          id="openEditModalBtn"
+          type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white shadow-sm transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+          </svg>
+          <span>Edit Wallets</span>
+        </button>
+
+        <!-- Light / Dark theme toggle -->
+        <button
+          id="themeToggleBtn"
+          type="button"
+          aria-label="Toggle color theme"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-surface-cardDark text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-elevatedDark transition cursor-pointer"
+        >
+          <!-- Sun icon (visible in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <!-- Moon icon (visible in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 sm:space-y-10">
+
+    <!-- Hero / Support introduction -->
+    <section class="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-surface-cardDark p-6 sm:p-8 lg:p-10 shadow-sm dark:shadow-card-dark">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Direct Transfers &middot; No Middlemen
+          </div>
+
+          <h1 id="profileTitle" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Support My Work or Send a Transfer
+          </h1>
+
+          <p id="profileBio" class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            Choose an asset and network below, scan the QR code, or copy the wallet address in one click. Every contribution directly supports ongoing projects, open resources, and infrastructure.
+          </p>
+        </div>
+
+        <!-- Network safety callout -->
+        <div class="lg:w-80 shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-700/40 p-4">
+          <div class="flex items-start gap-3">
+            <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <div class="text-xs sm:text-sm text-amber-900 dark:text-amber-200 space-y-1">
+              <p class="font-semibold">Check the Network First</p>
+              <p class="text-amber-800/90 dark:text-amber-300/85 leading-snug">
+                Always match your sending network with the network badge on the card. Sending funds over an unsupported network can result in permanent loss.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Network / Asset filter pills -->
+    <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Available Wallets</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Click Copy to copy an address to your clipboard</p>
+      </div>
+
+      <!-- Filter buttons -->
+      <div id="filterButtons" class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+        <!-- Rendered dynamically by JavaScript -->
+      </div>
+    </section>
+
+    <!-- Wallet cards grid -->
+    <section id="walletsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Wallet cards rendered dynamically by JavaScript -->
+    </section>
+
+    <!-- Owner quick-edit note -->
+    <section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-surface-cardDark/60 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h3 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+            Need to update addresses or add a new wallet?
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Click <strong class="text-slate-800 dark:text-slate-200">Edit Wallets</strong> in the top bar to customize your addresses, network warnings, profile text, or add new assets. Changes are saved automatically in <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs">localStorage</code> and update QR codes immediately.
+          </p>
+        </div>
+        <button
+          id="openEditModalBottomBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-surface-elevatedDark text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+        >
+          Open Editor
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 dark:border-slate-800/80 mt-12 py-6">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+      <p>Always verify the wallet address and network before confirming a transaction.</p>
+      <p>&copy; <span id="currentYear"></span> CryptoWallets</p>
+    </div>
+  </footer>
+
+  <!-- Toast notification container -->
+  <div
+    id="toastContainer"
+    class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-[90vw]"
+    aria-live="polite"
+  ></div>
+
+  <!-- Edit / Add Wallets Modal -->
+  <div
+    id="editModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editModalTitle"
+  >
+    <div class="modal-animate w-full max-w-3xl rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-cardDark shadow-2xl overflow-hidden my-auto">
+      <!-- Modal header -->
+      <div class="px-6 py-4 sm:px-8 sm:py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div>
+          <h2 id="editModalTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+            Edit Wallets &amp; Profile
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Update wallet addresses, network warnings, or add a new wallet
+          </p>
+        </div>
+        <button
+          id="closeEditModalBtn"
+          type="button"
+          aria-label="Close modal"
+          class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Editor form body -->
+      <form id="walletEditorForm" class="p-6 sm:p-8 space-y-6 max-h-[75vh] overflow-y-auto">
+        <!-- Profile / Header settings -->
+        <div class="space-y-4 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-surface-elevatedDark/70 border border-slate-200/80 dark:border-slate-700/60">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Profile &amp; Header Details
+          </h3>
+          <div class="space-y-1.5">
+            <label for="inputProfileTitle" class="block text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+              Page Heading
+            </label>
+            <input
+              id="inputProfileTitle"
+              type="text"
+              required
+              placeholder="Support My Work or Send a Transfer"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <label for="inputProfileBio" class="block text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+              Introduction / Description
+            </label>
+            <textarea
+              id="inputProfileBio"
+              rows="2"
+              required
+              placeholder="Write a short note explaining how visitors can send funds..."
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Editable wallet list -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Wallets
+            </h3>
+            <button
+              id="addNewWalletRowBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add Wallet
+            </button>
+          </div>
+
+          <div id="editableWalletsList" class="space-y-4">
+            <!-- Editor rows rendered dynamically by JavaScript -->
+          </div>
+        </div>
+      </form>
+
+      <!-- Modal footer -->
+      <div class="px-6 py-4 sm:px-8 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-elevatedDark/40 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+        <button
+          id="resetDefaultsBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+        >
+          Reset to Defaults
+        </button>
+
+        <div class="flex items-center justify-end gap-2.5">
+          <button
+            id="cancelEditModalBtn"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            id="saveWalletsBtn"
+            type="button"
+            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition cursor-pointer"
+          >
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Default profile copy and sample wallet entries.
+     * Owners can update these via the built-in modal editor or directly in code.
+     */
+    const DEFAULT_STATE = {
+      profileTitle: 'Support My Work or Send a Transfer',
+      profileBio:
+        'Choose an asset and network below, scan the QR code, or copy the wallet address in one click. Every contribution directly supports ongoing projects, open resources, and infrastructure.',
+      wallets: [
+        {
+          id: 'btc-mainnet',
+          symbol: 'BTC',
+          name: 'Bitcoin',
+          network: 'Bitcoin Mainnet',
+          badgeColor: 'amber',
+          address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+          warning: 'Send only native BTC over the Bitcoin network (SegWit / Native SegWit).'
+        },
+        {
+          id: 'eth-erc20',
+          symbol: 'ETH',
+          name: 'Ethereum / ERC-20',
+          network: 'Ethereum (ERC-20)',
+          badgeColor: 'indigo',
+          address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+          warning: 'Send ETH or ERC-20 tokens only on Ethereum Mainnet.'
+        },
+        {
+          id: 'usdt-trc20',
+          symbol: 'USDT',
+          name: 'Tether USD',
+          network: 'TRON (TRC-20)',
+          badgeColor: 'emerald',
+          address: 'TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL',
+          warning: 'Send only over the TRC-20 network. Make sure you have enough TRX to cover network fees.'
+        },
+        {
+          id: 'sol-mainnet',
+          symbol: 'SOL',
+          name: 'Solana',
+          network: 'Solana Mainnet',
+          badgeColor: 'purple',
+          address: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
+          warning: 'Send SOL or SPL tokens only on Solana Mainnet.'
+        }
+      ]
+    };
+
+    const STORAGE_KEY = 'crypto_wallets_page_state_en_v1';
+    const THEME_KEY = 'crypto_wallets_page_theme_v1';
+
+    // Application state
+    let appState = loadAppState();
+    let activeFilter = 'ALL';
+
+    /**
+     * Loads saved state from localStorage with safe fallback handling.
+     */
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.wallets)) {
+          return structuredClone(DEFAULT_STATE);
+        }
+        return {
+          profileTitle: typeof parsed.profileTitle === 'string' && parsed.profileTitle.trim()
+            ? parsed.profileTitle
+            : DEFAULT_STATE.profileTitle,
+          profileBio: typeof parsed.profileBio === 'string' && parsed.profileBio.trim()
+            ? parsed.profileBio
+            : DEFAULT_STATE.profileBio,
+          wallets: parsed.wallets.map((w, index) => ({
+            id: w.id || `wallet-${index}-${Date.now()}`,
+            symbol: (w.symbol || 'COIN').toUpperCase().trim(),
+            name: (w.name || 'Cryptocurrency').trim(),
+            network: (w.network || 'Mainnet').trim(),
+            badgeColor: ['amber', 'indigo', 'emerald', 'purple', 'sky', 'rose'].includes(w.badgeColor)
+              ? w.badgeColor
+              : 'sky',
+            address: (w.address || '').trim(),
+            warning: (w.warning || 'Verify the network before sending funds.').trim()
+          }))
+        };
+      } catch (err) {
+        console.error('Failed to load state from localStorage:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    /**
+     * Persists the current state to localStorage.
+     */
+    function saveAppState(stateToSave) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+      } catch (err) {
+        console.error('Failed to save state to localStorage:', err);
+        showToast('Could not save changes in browser storage.', 'error');
+      }
+    }
+
+    /**
+     * Initializes and applies the dark/light theme.
+     */
+    function initTheme() {
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        const isDark = savedTheme ? savedTheme === 'dark' : true;
+        applyTheme(isDark);
+      } catch {
+        applyTheme(true);
+      }
+    }
+
+    function applyTheme(isDark) {
+      const root = document.documentElement;
+      if (isDark) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      try {
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      } catch {
+        // Ignore storage errors
+      }
+      renderWalletsGrid();
+    }
+
+    /**
+     * Returns Tailwind badge classes for the chosen accent color.
+     */
+    function getBadgeClasses(color) {
+      const map = {
+        amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        indigo: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+        emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        purple: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+        sky: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+        rose: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+      };
+      return map[color] || map.sky;
+    }
+
+    /**
+     * Returns an SVG icon for recognized asset tickers.
+     */
+    function getCoinIconSvg(symbol) {
+      const upper = (symbol || '').toUpperCase();
+      if (upper === 'BTC') {
+        return `<svg class="w-5 h-5 text-amber-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M17.06 11.57c.59-.69.95-1.57.95-2.57 0-2.26-1.64-3.79-4.29-4.12V2h-2.1v2.82H9.54V2H7.44v2.88H4.5v2.05h1.5c.46 0 .74.27.74.71v8.72c0 .44-.28.71-.74.71H4.5v2.05h2.94V22h2.1v-2.88h2.08V22h2.1v-2.92c3.05-.32 4.88-1.91 4.88-4.38 0-1.63-.86-2.8-2.08-3.13zm-5.44-4.82h1.85c1.38 0 2.27.67 2.27 1.84 0 1.24-.91 1.88-2.34 1.88h-1.78V6.75zm2.23 10.5H11.62v-4.14h2.36c1.58 0 2.55.72 2.55 2.04 0 1.38-1.02 2.1-2.68 2.1z"/>
+        </svg>`;
+      }
+      if (upper === 'ETH') {
+        return `<svg class="w-5 h-5 text-indigo-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1.75L5.75 12.12 12 15.81l6.25-3.69L12 1.75zm0 15.32l-6.25-3.69L12 22.25l6.25-8.87L12 17.07z"/>
+        </svg>`;
+      }
+      if (upper === 'USDT') {
+        return `<svg class="w-5 h-5 text-emerald-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm5.2 6.8h-4v1.85c2.26.11 3.96.56 3.96 1.1 0 .54-1.7.99-3.96 1.1v3.77h-2.4v-3.77c-2.26-.11-3.96-.56-3.96-1.1 0-.54 1.7-.99 3.96-1.1V8.8h-4V6.8h10.4v2zm-5.2 4.35c2.76 0 4.6-.55 4.6-1.2 0-.44-.86-.82-2.2-1.02v1.42h-4.8v-1.42c-1.34.2-2.2.58-2.2 1.02 0 .65 1.84 1.2 4.6 1.2z"/>
+        </svg>`;
+      }
+      if (upper === 'SOL') {
+        return `<svg class="w-5 h-5 text-purple-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4.5 16.5l2.2-2.2h12.8l-2.2 2.2H4.5zm0-9l2.2-2.2h12.8l-2.2 2.2H4.5zm15 4.5l-2.2-2.2H4.5l2.2 2.2h12.8z"/>
+        </svg>`;
+      }
+      return `<svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>`;
+    }
+
+    /**
+     * Escapes HTML entities to prevent injection in dynamic templates.
+     */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * Renders profile header content and asset filter pills.
+     */
+    function renderHeaderAndFilters() {
+      const titleEl = document.getElementById('profileTitle');
+      const bioEl = document.getElementById('profileBio');
+      if (titleEl) titleEl.textContent = appState.profileTitle;
+      if (bioEl) bioEl.textContent = appState.profileBio;
+
+      const filterContainer = document.getElementById('filterButtons');
+      if (!filterContainer) return;
+
+      const symbols = ['ALL', ...new Set(appState.wallets.map((w) => w.symbol).filter(Boolean))];
+      if (!symbols.includes(activeFilter)) {
+        activeFilter = 'ALL';
+      }
+
+      filterContainer.innerHTML = symbols
+        .map((sym) => {
+          const isActive = activeFilter === sym;
+          const label = sym === 'ALL' ? 'All Wallets' : sym;
+          return `
+            <button
+              type="button"
+              data-filter="${escapeHtml(sym)}"
+              class="filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+                isActive
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white dark:bg-surface-cardDark text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-surface-elevatedDark'
+              }"
+            >
+              ${escapeHtml(label)}
+            </button>
+          `;
+        })
+        .join('');
+
+      filterContainer.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.getAttribute('data-filter') || 'ALL';
+          renderHeaderAndFilters();
+          renderWalletsGrid();
+        });
+      });
+    }
+
+    /**
+     * Renders wallet cards and generates QR codes for each address.
+     */
+    function renderWalletsGrid() {
+      const grid = document.getElementById('walletsGrid');
+      if (!grid) return;
+
+      const filtered =
+        activeFilter === 'ALL'
+          ? appState.wallets
+          : appState.wallets.filter((w) => w.symbol === activeFilter);
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
+            <p class="text-base font-semibold text-slate-700 dark:text-slate-200">No wallets match this filter</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Select another asset or add a new wallet using the editor.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((wallet) => {
+          const badgeClass = getBadgeClasses(wallet.badgeColor);
+          const hasAddress = Boolean(wallet.address && wallet.address.trim());
+
+          return `
+            <article
+              data-wallet-id="${escapeHtml(wallet.id)}"
+              class="group rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-surface-cardDark p-5 sm:p-6 shadow-sm dark:shadow-card-dark hover:border-blue-500/40 transition flex flex-col justify-between gap-5"
+            >
+              <!-- Card header: icon, asset name, ticker, and network badge -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-surface-elevatedDark border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center shrink-0">
+                    ${getCoinIconSvg(wallet.symbol)}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h3 class="text-lg font-bold text-slate-900 dark:text-white truncate">
+                        ${escapeHtml(wallet.name)}
+                      </h3>
+                      <span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-surface-elevatedDark text-slate-700 dark:text-slate-300">
+                        ${escapeHtml(wallet.symbol)}
+                      </span>
+                    </div>
+                    <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${badgeClass}">
+                      Network: ${escapeHtml(wallet.network)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card body: QR code, address field, and Copy button -->
+              <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 bg-slate-50 dark:bg-surface-elevatedDark/60 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+                <!-- QR code container -->
+                <div class="shrink-0 p-2 rounded-xl bg-white border border-slate-200 shadow-xs">
+                  <div id="qr-${escapeHtml(wallet.id)}" class="qr-wrapper w-28 h-28 flex items-center justify-center"></div>
+                </div>
+
+                <!-- Address and Copy action -->
+                <div class="w-full min-w-0 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Wallet Address
+                    </span>
+                    <button
+                      type="button"
+                      data-toggle-qr="${escapeHtml(wallet.id)}"
+                      class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      Expand QR
+                    </button>
+                  </div>
+
+                  <div
+                    class="address-scroll w-full overflow-x-auto rounded-xl bg-white dark:bg-surface-cardDark border border-slate-200 dark:border-slate-700/80 px-3 py-2.5"
+                    title="${escapeHtml(wallet.address)}"
+                  >
+                    <code class="font-mono text-xs sm:text-[13px] text-slate-800 dark:text-slate-100 select-all whitespace-nowrap">
+                      ${hasAddress ? escapeHtml(wallet.address) : 'No address configured yet'}
+                    </code>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-copy-address="${escapeHtml(wallet.address)}"
+                    data-wallet-symbol="${escapeHtml(wallet.symbol)}"
+                    data-wallet-network="${escapeHtml(wallet.network)}"
+                    class="copy-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white shadow-xs transition cursor-pointer"
+                  >
+                    <svg class="w-4 h-4 copy-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                    </svg>
+                    <svg class="w-4 h-4 check-icon hidden text-emerald-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Network warning banner -->
+              <div class="flex items-start gap-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200/90">
+                <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                </svg>
+                <span class="leading-relaxed">${escapeHtml(wallet.warning)}</span>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      // Generate QR codes after DOM elements are mounted
+      filtered.forEach((wallet) => {
+        generateQrForWallet(wallet.id, wallet.address, 112);
+      });
+
+      // Bind copy and expanded QR handlers
+      bindCardEvents();
+    }
+
+    /**
+     * Generates a QR code into the target element using QRCode.js.
+     */
+    function generateQrForWallet(walletId, address, size = 112) {
+      const targetEl = document.getElementById(`qr-${walletId}`);
+      if (!targetEl) return;
+
+      targetEl.innerHTML = '';
+      const qrText = (address || '').trim();
+
+      if (!qrText) {
+        targetEl.innerHTML = `<span class="text-[11px] text-slate-400 text-center px-1">No address</span>`;
+        return;
+      }
+
+      try {
+        if (typeof QRCode === 'function') {
+          new QRCode(targetEl, {
+            text: qrText,
+            width: size,
+            height: size,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          targetEl.innerHTML = `<span class="text-[11px] text-slate-500 text-center px-1">QR unavailable</span>`;
+        }
+      } catch (err) {
+        console.error('QR generation failed:', err);
+        targetEl.innerHTML = `<span class="text-[11px] text-rose-500 text-center px-1">QR error</span>`;
+      }
+    }
+
+    /**
+     * Attaches click handlers to copy buttons and expanded QR triggers.
+     */
+    function bindCardEvents() {
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const address = btn.getAttribute('data-copy-address') || '';
+          const symbol = btn.getAttribute('data-wallet-symbol') || '';
+          const network = btn.getAttribute('data-wallet-network') || '';
+
+          if (!address.trim()) {
+            showToast('No wallet address configured yet.', 'error');
+            return;
+          }
+
+          const copied = await copyToClipboard(address);
+          if (copied) {
+            setCopyButtonFeedback(btn);
+            showToast(`Copied (${symbol} · ${network})`, 'success');
+          } else {
+            showToast('Unable to copy automatically. Please copy the address manually.', 'error');
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-toggle-qr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-toggle-qr');
+          const wallet = appState.wallets.find((w) => w.id === id);
+          if (wallet) {
+            openQrPreviewModal(wallet);
+          }
+        });
+      });
+    }
+
+    /**
+     * Copies text to clipboard with a fallback for restricted iFrame contexts.
+     */
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        // Fall back to execCommand
+      }
+
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return Boolean(ok);
+      } catch {
+        return false;
+      }
+    }
+
+    /**
+     * Updates a copy button to show "Copied!" temporarily.
+     */
+    function setCopyButtonFeedback(btn) {
+      const labelEl = btn.querySelector('.copy-label');
+      const copyIcon = btn.querySelector('.copy-icon');
+      const checkIcon = btn.querySelector('.check-icon');
+
+      if (btn._copyTimer) {
+        clearTimeout(btn._copyTimer);
+      }
+
+      btn.classList.remove('bg-blue-600', 'hover:bg-blue-500');
+      btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+
+      if (labelEl) labelEl.textContent = 'Copied!';
+      if (copyIcon) copyIcon.classList.add('hidden');
+      if (checkIcon) checkIcon.classList.remove('hidden');
+
+      btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+        btn.classList.add('bg-blue-600', 'hover:bg-blue-500');
+        if (labelEl) labelEl.textContent = 'Copy';
+        if (copyIcon) copyIcon.classList.remove('hidden');
+        if (checkIcon) checkIcon.classList.add('hidden');
+      }, 2000);
+    }
+
+    /**
+     * Displays a non-blocking toast notification.
+     */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const isSuccess = type === 'success';
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold shadow-lg border backdrop-blur-md transition-all duration-300 ${
+        isSuccess
+          ? 'bg-emerald-600/95 text-white border-emerald-400/40'
+          : 'bg-rose-600/95 text-white border-rose-400/40'
+      }`;
+
+      toast.innerHTML = `
+        ${
+          isSuccess
+            ? `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>`
+            : `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>`
+        }
+        <span>${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    /**
+     * Opens an enlarged QR modal for easier scanning on mobile devices.
+     */
+    function openQrPreviewModal(wallet) {
+      const existing = document.getElementById('qrPreviewModal');
+      if (existing) existing.remove();
+
+      const modal = document.createElement('div');
+      modal.id = 'qrPreviewModal';
+      modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm';
+      modal.innerHTML = `
+        <div class="modal-animate w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-cardDark p-6 shadow-2xl text-center space-y-4">
+          <div class="space-y-1">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(wallet.name)} (${escapeHtml(wallet.symbol)})</h3>
+            <p class="text-xs font-medium text-blue-600 dark:text-blue-400">Network: ${escapeHtml(wallet.network)}</p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 inline-block mx-auto">
+            <div id="largeQrBox" class="qr-wrapper w-52 h-52 flex items-center justify-center"></div>
+          </div>
+
+          <p class="font-mono text-xs break-all px-2 py-2 rounded-xl bg-slate-100 dark:bg-surface-elevatedDark text-slate-700 dark:text-slate-200 select-all">
+            ${escapeHtml(wallet.address)}
+          </p>
+
+          <p class="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 rounded-xl p-2.5">
+            ${escapeHtml(wallet.warning)}
+          </p>
+
+          <button
+            type="button"
+            id="closeLargeQrBtn"
+            class="w-full py-2.5 rounded-xl text-sm font-semibold bg-slate-900 dark:bg-blue-600 text-white hover:opacity-90 transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+
+      const largeBox = document.getElementById('largeQrBox');
+      if (largeBox && typeof QRCode === 'function' && wallet.address) {
+        new QRCode(largeBox, {
+          text: wallet.address,
+          width: 208,
+          height: 208,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+
+      const closeModal = () => modal.remove();
+      document.getElementById('closeLargeQrBtn')?.addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
+
+    /**
+     * Wallet editor modal logic.
+     */
+    let draftWallets = [];
+
+    function openEditModal() {
+      const modal = document.getElementById('editModal');
+      const titleInput = document.getElementById('inputProfileTitle');
+      const bioInput = document.getElementById('inputProfileBio');
+
+      if (!modal || !titleInput || !bioInput) return;
+
+      titleInput.value = appState.profileTitle;
+      bioInput.value = appState.profileBio;
+      draftWallets = structuredClone(appState.wallets);
+
+      renderEditableWalletsList();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('editModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderEditableWalletsList() {
+      const container = document.getElementById('editableWalletsList');
+      if (!container) return;
+
+      container.innerHTML = draftWallets
+        .map(
+          (w, idx) => `
+          <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-surface-elevatedDark/50 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Wallet #${idx + 1}</span>
+              <button
+                type="button"
+                data-remove-draft="${idx}"
+                class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Ticker (e.g., BTC)</label>
+                <input
+                  type="text"
+                  data-field="symbol"
+                  data-idx="${idx}"
+                  value="${escapeHtml(w.symbol)}"
+                  placeholder="BTC"
+                  class="draft-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Asset Name</label>
+                <input
+                  type="text"
+                  data-field="name"
+                  data-idx="${idx}"
+                  value="${escapeHtml(w.name)}"
+                  placeholder="Bitcoin"
+                  class="draft-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Network</label>
+                <input
+                  type="text"
+                  data-field="network"
+                  data-idx="${idx}"
+                  value="${escapeHtml(w.network)}"
+                  placeholder="TRC-20 / ERC-20"
+                  class="draft-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Wallet Address</label>
+                <input
+                  type="text"
+                  data-field="address"
+                  data-idx="${idx}"
+                  value="${escapeHtml(w.address)}"
+                  placeholder="Enter public wallet address"
+                  class="draft-input w-full px-3 py-2 rounded-xl font-mono text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Badge Color</label>
+                <select
+                  data-field="badgeColor"
+                  data-idx="${idx}"
+                  class="draft-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                >
+                  <option value="amber" ${w.badgeColor === 'amber' ? 'selected' : ''}>Amber</option>
+                  <option value="indigo" ${w.badgeColor === 'indigo' ? 'selected' : ''}>Indigo</option>
+                  <option value="emerald" ${w.badgeColor === 'emerald' ? 'selected' : ''}>Emerald</option>
+                  <option value="purple" ${w.badgeColor === 'purple' ? 'selected' : ''}>Purple</option>
+                  <option value="sky" ${w.badgeColor === 'sky' ? 'selected' : ''}>Sky</option>
+                  <option value="rose" ${w.badgeColor === 'rose' ? 'selected' : ''}>Rose</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Network Warning / Sender Note</label>
+              <input
+                type="text"
+                data-field="warning"
+                data-idx="${idx}"
+                value="${escapeHtml(w.warning)}"
+                placeholder="e.g., Send only over the TRC-20 network"
+                class="draft-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-surface-cardDark border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      container.querySelectorAll('.draft-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          const idx = Number(e.target.getAttribute('data-idx'));
+          const field = e.target.getAttribute('data-field');
+          if (draftWallets[idx] && field) {
+            draftWallets[idx][field] = e.target.value;
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-remove-draft]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-remove-draft'));
+          draftWallets.splice(idx, 1);
+          renderEditableWalletsList();
+        });
+      });
+    }
+
+    function saveEditedWallets() {
+      const titleInput = document.getElementById('inputProfileTitle');
+      const bioInput = document.getElementById('inputProfileBio');
+
+      const cleanedWallets = draftWallets
+        .map((w, i) => ({
+          id: w.id || `wallet-${i}-${Date.now()}`,
+          symbol: (w.symbol || 'COIN').toUpperCase().trim() || 'COIN',
+          name: (w.name || 'Cryptocurrency').trim() || 'Cryptocurrency',
+          network: (w.network || 'Mainnet').trim() || 'Mainnet',
+          badgeColor: w.badgeColor || 'sky',
+          address: (w.address || '').trim(),
+          warning: (w.warning || 'Verify the network before sending funds.').trim()
+        }))
+        .filter((w) => w.name || w.address);
+
+      appState = {
+        profileTitle: (titleInput?.value || '').trim() || DEFAULT_STATE.profileTitle,
+        profileBio: (bioInput?.value || '').trim() || DEFAULT_STATE.profileBio,
+        wallets: cleanedWallets
+      };
+
+      saveAppState(appState);
+      renderHeaderAndFilters();
+      renderWalletsGrid();
+      closeEditModal();
+      showToast('Wallets updated and saved!', 'success');
+    }
+
+    /**
+     * Initializes event listeners once DOM content is ready.
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      const yearEl = document.getElementById('currentYear');
+      if (yearEl) {
+        yearEl.textContent = String(new Date().getFullYear());
+      }
+
+      initTheme();
+
+      document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+        const isCurrentlyDark = document.documentElement.classList.contains('dark');
+        applyTheme(!isCurrentlyDark);
+      });
+
+      renderHeaderAndFilters();
+      renderWalletsGrid();
+
+      document.getElementById('openEditModalBtn')?.addEventListener('click', openEditModal);
+      document.getElementById('openEditModalBottomBtn')?.addEventListener('click', openEditModal);
+      document.getElementById('closeEditModalBtn')?.addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditModalBtn')?.addEventListener('click', closeEditModal);
+
+      document.getElementById('editModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'editModal') {
+          closeEditModal();
+        }
+      });
+
+      document.getElementById('addNewWalletRowBtn')?.addEventListener('click', () => {
+        draftWallets.push({
+          id: `custom-${Date.now()}`,
+          symbol: 'USDT',
+          name: 'Tether USD',
+          network: 'ERC-20',
+          badgeColor: 'emerald',
+          address: '',
+          warning: 'Send only over the ERC-20 network.'
+        });
+        renderEditableWalletsList();
+      });
+
+      document.getElementById('resetDefaultsBtn')?.addEventListener('click', () => {
+        draftWallets = structuredClone(DEFAULT_STATE.wallets);
+        const titleInput = document.getElementById('inputProfileTitle');
+        const bioInput = document.getElementById('inputProfileBio');
+        if (titleInput) titleInput.value = DEFAULT_STATE.profileTitle;
+        if (bioInput) bioInput.value = DEFAULT_STATE.profileBio;
+        renderEditableWalletsList();
+        showToast('Default values restored (click Save Changes to apply).', 'success');
+      });
+
+      document.getElementById('saveWalletsBtn')?.addEventListener('click', saveEditedWallets);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeEditModal();
+          document.getElementById('qrPreviewModal')?.remove();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
